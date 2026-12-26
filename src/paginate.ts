@@ -1,4 +1,4 @@
-import { balanceTail } from "./balance-tail";
+import { mergeShortTail } from "./merge-short-tail";
 import { GEOMETRY as G } from "./presets";
 import type { Block, ImageBlock, ListBlock, Page, TableBlock, TextBlock } from "./types";
 import { LayoutMeasurer } from "./measure";
@@ -135,7 +135,7 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
   }
   const gapAtLastBreak = skippedLeadingGap;
   flush();
-  balanceTail(pages, measurer, gapAtLastBreak);
+  mergeShortTail(pages, measurer, gapAtLastBreak);
   return pages.length ? pages : [{ blocks: [] }];
 }
 
