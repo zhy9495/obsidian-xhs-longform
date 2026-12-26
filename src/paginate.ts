@@ -1,3 +1,4 @@
+import { balanceTail } from "./balance-tail";
 import { GEOMETRY as G } from "./presets";
 import type { Block, ImageBlock, ListBlock, Page, TableBlock, TextBlock } from "./types";
 import { LayoutMeasurer } from "./measure";
@@ -35,15 +36,22 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
   const pages: Page[] = [];
   let current: Block[] = [];
   let used = 0;
+  let skippedLeadingGap = false;
 
   const flush = () => {
-    if (current.length) pages.push({ blocks: current });
+    if (current.length) {
+      pages.push({ blocks: current });
+      skippedLeadingGap = false;
+    }
     current = []; used = 0;
   };
 
   while (queue.length) {
     let block = queue.shift()!;
-    if (block.type === "spacer" && current.length === 0) continue;
+    if (block.type === "spacer" && current.length === 0) {
+      skippedLeadingGap = true;
+      continue;
+    }
     if (block.type === "motion" && current.some((item) => item.type === "motion")) {
       flush();
     }
@@ -125,7 +133,9 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
     if (current.length) { flush(); queue.unshift(block); continue; }
     current.push(block); flush();
   }
+  const gapAtLastBreak = skippedLeadingGap;
   flush();
+  balanceTail(pages, measurer, gapAtLastBreak);
   return pages.length ? pages : [{ blocks: [] }];
 }
 

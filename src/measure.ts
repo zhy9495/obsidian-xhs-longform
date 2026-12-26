@@ -41,10 +41,19 @@ export class LayoutMeasurer {
     await this.doc.fonts.ready;
   }
 
-  measure(block: Block): number {
+  lineCount(block: TextBlock | ListBlock): number {
+    const element = this.mount(block);
+    const lineHeight = parseFloat(this.requireDoc().defaultView!.getComputedStyle(element).lineHeight);
+    const rows = block.type === "list" ? Array.from(element.children) : [element];
+    const count = rows.reduce((sum, row) => sum + Math.round(row.getBoundingClientRect().height / lineHeight), 0);
+    element.remove();
+    return count;
+  }
+
+  measure(block: Block, atPageEnd = false): number {
     const element = this.mount(block);
     const style = this.requireDoc().defaultView!.getComputedStyle(element);
-    const height = element.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+    const height = element.getBoundingClientRect().height + parseFloat(style.marginTop) + (atPageEnd ? 0 : parseFloat(style.marginBottom));
     element.remove();
     return height;
   }
