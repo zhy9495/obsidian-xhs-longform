@@ -2,6 +2,10 @@
 
 All notable changes to XHS Longform Exporter are documented here.
 
+## 1.4.4 - 2026-12-27
+
+- Keep natural page breaks when the final one or two lines cannot fit on the preceding page. Preserve blank lines and paragraph spacing when merging short endings.
+
 ## 1.4.3 - 2026-12-27
 
 - Fit the first image and its introduction below an author row when the existing gaps can safely be reduced.
