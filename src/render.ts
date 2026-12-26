@@ -49,6 +49,7 @@ export function getRenderCss(options: ExportOptions, fonts: LoadedFont[]): strin
 .xhs-quote,.xhs-code-block{font-size:${bodySize}px;font-weight:${bodyWeight};line-height:${bodyLine};margin:0 0 ${G.paragraphGap}px;padding:${G.inlinePadding * 2}px ${G.inlinePadding * 3}px;border-left:${G.inlinePadding / 2}px solid ${palette.subtitle};background:${palette.tableZebra};color:${palette.text};white-space:pre-wrap}
 .xhs-list{font-size:${bodySize}px;font-weight:${bodyWeight};line-height:${bodyLine};margin:0 0 ${G.paragraphGap}px;padding-left:${G.listIndentEm}em}
 .xhs-list li{margin:${G.listItemGap}px 0;padding:0}
+.xhs-list .xhs-list-continuation{list-style-type:none}
 .xhs-bold{font-weight:${type.bold}}.xhs-italic{font-style:italic}.xhs-highlight{background:${palette.highlightBg};color:${palette.highlightText ?? "inherit"};border-radius:${G.radius}px;padding:0 ${G.inlinePadding}px}
 .xhs-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:${palette.highlightBg};border-radius:${G.radius}px;padding:0 ${G.inlinePadding}px}
 .xhs-table-wrap{margin:${G.mediaMargin}px 0;width:100%}.xhs-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:${tableSize}px;font-weight:${tableWeight};line-height:${tableLine}}
@@ -142,7 +143,13 @@ export function renderBlock(doc: Document, block: Block): HTMLElement {
   }
   if (block.type === "list") {
     const list = doc.createElement(block.ordered ? "ol" : "ul"); list.className = `xhs-block xhs-list${block.continuesNext ? " xhs-continues-next" : ""}`;
-    for (const item of block.items) { const li = doc.createElement("li"); li.append(renderInline(doc, item)); list.append(li); }
+    if (block.ordered && block.start) list.setAttribute("start", String(block.start));
+    for (const [index, item] of block.items.entries()) {
+      const li = doc.createElement("li");
+      if (index === 0 && block.firstItemContinued) li.classList.add("xhs-list-continuation");
+      li.append(renderInline(doc, item));
+      list.append(li);
+    }
     return list;
   }
   const tag = block.type === "cover-title" ? "h1" : block.type === "subtitle" ? `h${(block.headingLevel ?? 1) + 1}` : "div";

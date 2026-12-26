@@ -21,6 +21,8 @@ export type ListBlock = {
   type: "list";
   ordered: boolean;
   items: Inline[][];
+  start?: number;
+  firstItemContinued?: boolean;
   continuedFromPrevious?: boolean;
   continuesNext?: boolean;
 };

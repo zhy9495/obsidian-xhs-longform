@@ -40,10 +40,12 @@ export function splitFlowBlock(block: TextBlock | ListBlock, offset: number): [B
   const beforeItems: Inline[][] = [];
   const afterItems: Inline[][] = [];
   let remaining = offset;
+  let splitInsideItem = false;
   for (const item of block.items) {
     const length = inlineLength(item);
     if (remaining <= 0) { afterItems.push(item); continue; }
     if (remaining >= length) { beforeItems.push(item); remaining -= length; continue; }
+    splitInsideItem = true;
     const [before, after] = splitInlines(item, remaining);
     if (before.length) beforeItems.push(before);
     if (after.length) afterItems.push(after);
@@ -51,6 +53,10 @@ export function splitFlowBlock(block: TextBlock | ListBlock, offset: number): [B
   }
   return [
     beforeItems.length ? { ...block, items: beforeItems, continuesNext: true } : null,
-    afterItems.length ? { ...block, items: afterItems, continuedFromPrevious: true } : null
+    afterItems.length ? {
+      ...block, items: afterItems, continuedFromPrevious: true,
+      firstItemContinued: splitInsideItem || (!beforeItems.length && block.firstItemContinued),
+      start: (block.start ?? 1) + beforeItems.length - (splitInsideItem ? 1 : 0)
+    } : null
   ];
 }
