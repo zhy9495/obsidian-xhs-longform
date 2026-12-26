@@ -9,7 +9,7 @@ const isFlow = (block: Block): block is TextBlock | ListBlock =>
 function fitImage(image: ImageBlock, measurer: LayoutMeasurer, available: number, empty: boolean): ImageBlock | null {
   const ratio = image.aspectRatio;
   if (!ratio) return image;
-  const margins = 2 * G.mediaMargin;
+  const margins = image.compactTop ? G.mediaMargin : 2 * G.mediaMargin;
   const width = Math.min(measurer.contentWidth, image.requestedWidth ?? Infinity);
   const fullHeight = Math.min(width / ratio, measurer.contentHeight - margins);
   const height = Math.min(fullHeight, Math.floor(available - margins));
@@ -53,9 +53,19 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
       const next = queue[index];
       if (next?.type === "image") {
         const needed = height + gap;
-        if (!fitImage(next, measurer, remaining - needed, false) &&
-            fitImage(next, measurer, measurer.contentHeight - needed, false)) {
-          flush(); queue.unshift(block); continue;
+        if (!fitImage(next, measurer, remaining - needed, false)) {
+          // Markdown blank lines add spacers on top of the paragraph margins.
+          // Try the native gaps alone before moving the whole group to a new page.
+          const prior = current.at(-1);
+          const trimBefore = prior?.type === "spacer" && current.at(-2)?.type === "paragraph";
+          const recovered = trimBefore ? measurer.measure(prior) : 0;
+          const compact = { ...next, compactTop: true };
+          if (shortIntro && fitImage(compact, measurer, remaining + recovered - height, false)) {
+            if (trimBefore) { current.pop(); used -= recovered; }
+            queue.splice(0, index + 1, compact);
+          } else if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
+            flush(); queue.unshift(block); continue;
+          }
         }
       } else if (next && (block.type === "subtitle" || next.type === "image-pair")) {
         const needed = height + gap + measurer.minimumHeight(next);
@@ -65,7 +75,7 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
       }
     }
 
-    if (height <= remaining + 0.01) { current.push(block); used += height; continue; }
+    if (height <= pageCapacity - used + 0.01) { current.push(block); used += height; continue; }
 
     if (block.type === "table" && height > pageCapacity) {
       const [before, after] = splitTable(block, remaining, pageCapacity, measurer);
