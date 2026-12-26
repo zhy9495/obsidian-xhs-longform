@@ -8,12 +8,15 @@ export class LayoutMeasurer {
   private iframe: HTMLIFrameElement | null = null;
   private doc: Document | null = null;
   private container: HTMLElement | null = null;
+  contentWidth: number = G.contentWidth;
   contentHeight: number = G.contentHeight;
   firstPageContentHeight: number = G.contentHeight;
 
   async init(options: ExportOptions, fonts: LoadedFont[]): Promise<void> {
     this.destroy();
-    this.contentHeight = layoutGeometry(options).contentHeight;
+    const layout = layoutGeometry(options);
+    this.contentWidth = layout.contentWidth;
+    this.contentHeight = layout.contentHeight;
     this.firstPageContentHeight = firstPageGeometry(options).height;
     const iframe = document.body.createEl("iframe");
     iframe.setAttribute("aria-hidden", "true");

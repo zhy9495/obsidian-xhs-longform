@@ -2,10 +2,8 @@ import { App, FileSystemAdapter, TFile } from "obsidian";
 import type { Block, ImageBlock, MotionBlock } from "./types";
 
 export async function resolveImages(app: App, blocks: Block[], sourcePath: string): Promise<Block[]> {
-  const cache = new Map<string, string>();
-  const resolve = async (image: ImageBlock): Promise<ImageBlock> => {
-    const previous = cache.get(image.link);
-    if (previous) return { ...image, dataUri: previous };
+  const cache = new Map<string, Promise<{ dataUri: string; aspectRatio: number }>>();
+  const load = async (image: ImageBlock) => {
     const rawLink = image.link.split("#")[0]!.split("?")[0]!;
     let cleanLink = rawLink;
     try { cleanLink = decodeURIComponent(rawLink); } catch { /* Keep malformed percent escapes literal. */ }
@@ -14,8 +12,16 @@ export async function resolveImages(app: App, blocks: Block[], sourcePath: strin
     const bytes = new Uint8Array(await app.vault.readBinary(file));
     const mime = mimeFor(file.extension);
     const dataUri = `data:${mime};base64,${bytesToBase64(bytes)}`;
-    cache.set(image.link, dataUri);
-    return { ...image, dataUri };
+    const img = new Image();
+    img.src = dataUri;
+    try { await img.decode(); } catch { throw new Error(`图片加载失败：${image.link}`); }
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error(`无法读取图片尺寸：${image.link}`);
+    return { dataUri, aspectRatio: img.naturalWidth / img.naturalHeight };
+  };
+  const resolve = async (image: ImageBlock): Promise<ImageBlock> => {
+    const loaded = cache.get(image.link) ?? load(image);
+    cache.set(image.link, loaded);
+    return { ...image, ...await loaded };
   };
   const resolveMotion = async (motion: MotionBlock): Promise<MotionBlock> => {
     const file = resolveFile(app, motion.link, sourcePath);
