@@ -27,7 +27,7 @@ function fitBelowAuthor(current: Block[], image: ImageBlock, measurer: LayoutMea
   const saved = measurer.measure(author) - measurer.measure(compact);
   // The last image needs no trailing gap. The footer has its own safe area.
   const fitted = fitImage({ ...image, endsPage: true }, measurer, available + saved, false);
-  return fitted ? { author: compact, image: fitted } : null;
+  return fitted ? { author: compact, image: fitted, fillsPage: available + saved - measurer.measure(fitted) < 1 } : null;
 }
 
 export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
@@ -73,21 +73,23 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
           const trimBefore = prior?.type === "spacer" && current.at(-2)?.type === "paragraph";
           const recovered = trimBefore ? measurer.measure(prior) : 0;
           const compact = { ...next, compactTop: true };
-          if (shortIntro && fitImage(compact, measurer, remaining + recovered - height, false)) {
+          const available = remaining + recovered - height;
+          const regular = shortIntro && fitImage(compact, measurer, available, false);
+          const tight = shortIntro && fitBelowAuthor(current, compact, measurer, available);
+          // Use all the remaining space for a constrained image, even if a
+          // smaller avatar would just barely allow the original gaps.
+          if (tight && (!regular || tight.fillsPage)) {
+            current[0] = tight.author;
+            if (trimBefore) current.pop();
+            current.push(block, tight.image);
+            queue.splice(0, index + 1);
+            flush(); continue;
+          }
+          if (regular) {
             if (trimBefore) { current.pop(); used -= recovered; }
             queue.splice(0, index + 1, compact);
-          } else {
-            const tight = shortIntro && fitBelowAuthor(current, compact, measurer, remaining + recovered - height);
-            if (tight) {
-              current[0] = tight.author;
-              if (trimBefore) current.pop();
-              current.push(block, tight.image);
-              queue.splice(0, index + 1);
-              flush(); continue;
-            }
-            if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
-              flush(); queue.unshift(block); continue;
-            }
+          } else if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
+            flush(); queue.unshift(block); continue;
           }
         }
       } else if (next && (block.type === "subtitle" || next.type === "image-pair")) {

@@ -73,7 +73,7 @@ describe("body images", () => {
       : b === title ? 252.8 : b === intro ? 388 : b === lead ? 167.2 : measure(b);
     const blocks = [author, title, intro, spacer, lead, spacer, wide, spacer, lead];
     const pages = paginate(blocks, m);
-    expect(pages[0]!.blocks.at(-1)).toMatchObject({ type: "image" });
+    expect(pages[0]!.blocks.at(-1)).toMatchObject({ type: "image", displaySize: { height: 380 - avatar } });
     expect(pages[0]!.blocks.reduce((sum, b) => sum + m.measure(b), 0)).toBeLessThanOrEqual(m.contentHeight);
     expect(pages[1]!.blocks).toEqual([lead]);
     expect(author).not.toHaveProperty("compactBottom");
