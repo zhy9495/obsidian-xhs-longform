@@ -31,7 +31,15 @@ export type TableBlock = {
   rows: Inline[][][];
 };
 
-export type ImageBlock = { type: "image"; link: string; alt: string; dataUri?: string };
+export type ImageBlock = {
+  type: "image";
+  link: string;
+  alt: string;
+  dataUri?: string;
+  requestedWidth?: number;
+  aspectRatio?: number;
+  displaySize?: { width: number; height: number };
+};
 export type ImagePairBlock = { type: "image-pair"; images: [ImageBlock, ImageBlock] };
 export type MotionBlock = {
   type: "motion";

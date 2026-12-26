@@ -1,8 +1,21 @@
-import type { Block, ListBlock, Page, TableBlock, TextBlock } from "./types";
+import { GEOMETRY as G } from "./presets";
+import type { Block, ImageBlock, ListBlock, Page, TableBlock, TextBlock } from "./types";
 import { LayoutMeasurer } from "./measure";
 
 const isFlow = (block: Block): block is TextBlock | ListBlock =>
   block.type === "paragraph" || block.type === "quote" || block.type === "code-block" || block.type === "cover-title" || block.type === "list";
+
+// Keep at least 75% of the width the image would get on a fresh page.
+function fitImage(image: ImageBlock, measurer: LayoutMeasurer, available: number, empty: boolean): ImageBlock | null {
+  const ratio = image.aspectRatio;
+  if (!ratio) return image;
+  const margins = 2 * G.mediaMargin;
+  const width = Math.min(measurer.contentWidth, image.requestedWidth ?? Infinity);
+  const fullHeight = Math.min(width / ratio, measurer.contentHeight - margins);
+  const height = Math.min(fullHeight, Math.floor(available - margins));
+  if (height <= 0 || (!empty && height < fullHeight * 0.75)) return null;
+  return { ...image, displaySize: { width: Math.min(width, height * ratio), height } };
+}
 
 export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
   const queue = [...blocks];
@@ -16,20 +29,40 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
   };
 
   while (queue.length) {
-    const block = queue.shift()!;
+    let block = queue.shift()!;
     if (block.type === "spacer" && current.length === 0) continue;
     if (block.type === "motion" && current.some((item) => item.type === "motion")) {
       flush();
     }
 
     const pageCapacity = pages.length === 0 ? measurer.firstPageContentHeight : measurer.contentHeight;
-    const height = measurer.measure(block);
     const remaining = pageCapacity - used;
+    if (block.type === "image") {
+      const fitted = fitImage(block, measurer, remaining, !current.length);
+      if (!fitted) { flush(); queue.unshift(block); continue; }
+      block = fitted;
+    }
+    const height = measurer.measure(block);
 
-    if (block.type === "subtitle") {
-      const next = queue.find((item) => item.type !== "spacer");
-      const keepWithNext = next ? measurer.minimumHeight(next) : 0;
-      if (current.length && height + keepWithNext > remaining) { flush(); queue.unshift(block); continue; }
+    // Keep a short introduction with its image if both can fit on a new page.
+    const shortIntro = block.type === "paragraph" && height <= measurer.contentHeight / 4;
+    if (current.length && (block.type === "subtitle" || shortIntro)) {
+      let gap = 0;
+      let index = 0;
+      while (queue[index]?.type === "spacer") gap += measurer.measure(queue[index++]!);
+      const next = queue[index];
+      if (next?.type === "image") {
+        const needed = height + gap;
+        if (!fitImage(next, measurer, remaining - needed, false) &&
+            fitImage(next, measurer, measurer.contentHeight - needed, false)) {
+          flush(); queue.unshift(block); continue;
+        }
+      } else if (next && (block.type === "subtitle" || next.type === "image-pair")) {
+        const needed = height + gap + measurer.minimumHeight(next);
+        if (needed > remaining && needed <= measurer.contentHeight) {
+          flush(); queue.unshift(block); continue;
+        }
+      }
     }
 
     if (height <= remaining + 0.01) { current.push(block); used += height; continue; }

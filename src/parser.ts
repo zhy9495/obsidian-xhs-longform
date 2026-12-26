@@ -58,17 +58,22 @@ type ParsedAttachment =
 
 function parseAttachment(line: string): ParsedAttachment | null {
   const wiki = line.trim().match(imageWiki);
-  if (wiki) return attachmentFor(wiki[1]!.trim(), (wiki[2] ?? wiki[1])!.trim());
+  if (wiki) return attachmentFor(wiki[1]!.trim(), (wiki[2] ?? wiki[1])!.trim(), true);
   const markdown = line.trim().match(imageMarkdown);
   if (markdown) return attachmentFor(markdown[2]!.trim().replace(/^<|>$/g, ""), markdown[1]!.trim());
   return null;
 }
 
-function attachmentFor(link: string, alt: string): ParsedAttachment {
+function attachmentFor(link: string, alt: string, wiki = false): ParsedAttachment {
   const clean = link.split("#")[0]!.split("?")[0]!;
   const extension = clean.split(".").at(-1)?.toLowerCase();
   if (extension === "gif" || extension === "mp4" || extension === "mov") {
     return { type: "motion", link, alt, format: extension };
+  }
+  const size = (wiki ? /(?:^|\|)\s*(\d+)(?:x\d+)?$/ : /\|\s*(\d+)(?:x\d+)?$/).exec(alt);
+  const width = Number(size?.[1]);
+  if (size && Number.isSafeInteger(width) && width > 0) {
+    return { type: "image", link, alt: alt.slice(0, size.index) || link, requestedWidth: width };
   }
   return { type: "image", link, alt };
 }
