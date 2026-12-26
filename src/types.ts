@@ -21,6 +21,8 @@ export type ListBlock = {
   type: "list";
   ordered: boolean;
   items: Inline[][];
+  start?: number;
+  firstItemContinued?: boolean;
   continuedFromPrevious?: boolean;
   continuesNext?: boolean;
 };
@@ -39,6 +41,7 @@ export type ImageBlock = {
   requestedWidth?: number;
   aspectRatio?: number;
   compactTop?: boolean;
+  endsPage?: boolean;
   displaySize?: { width: number; height: number };
 };
 export type ImagePairBlock = { type: "image-pair"; images: [ImageBlock, ImageBlock] };
@@ -52,7 +55,7 @@ export type MotionBlock = {
   filePath?: string;
 };
 export type SpacerBlock = { type: "spacer" };
-export type AuthorBlock = { type: "author"; nickname: string; subtitle: string; showText: boolean; avatarDataUrl: string };
+export type AuthorBlock = { type: "author"; compactBottom?: boolean; nickname: string; subtitle: string; showText: boolean; avatarDataUrl: string };
 export type Block = TextBlock | ListBlock | TableBlock | ImageBlock | ImagePairBlock | MotionBlock | SpacerBlock | AuthorBlock;
 
 export type Page = { blocks: Block[] };

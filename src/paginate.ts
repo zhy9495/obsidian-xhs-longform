@@ -1,3 +1,4 @@
+import { balanceTail } from "./balance-tail";
 import { GEOMETRY as G } from "./presets";
 import type { Block, ImageBlock, ListBlock, Page, TableBlock, TextBlock } from "./types";
 import { LayoutMeasurer } from "./measure";
@@ -9,7 +10,7 @@ const isFlow = (block: Block): block is TextBlock | ListBlock =>
 function fitImage(image: ImageBlock, measurer: LayoutMeasurer, available: number, empty: boolean): ImageBlock | null {
   const ratio = image.aspectRatio;
   if (!ratio) return image;
-  const margins = image.compactTop ? G.mediaMargin : 2 * G.mediaMargin;
+  const margins = (image.compactTop ? 0 : G.mediaMargin) + (image.endsPage ? 0 : G.mediaMargin);
   const width = Math.min(measurer.contentWidth, image.requestedWidth ?? Infinity);
   const fullHeight = Math.min(width / ratio, measurer.contentHeight - margins);
   const height = Math.min(fullHeight, Math.floor(available - margins));
@@ -17,20 +18,40 @@ function fitImage(image: ImageBlock, measurer: LayoutMeasurer, available: number
   return { ...image, displaySize: { width: Math.min(width, height * ratio), height } };
 }
 
+// On a tight first page the author row has a larger gap than ordinary
+// paragraphs. Spend that extra space only if the whole group will then fit.
+function fitBelowAuthor(current: Block[], image: ImageBlock, measurer: LayoutMeasurer, available: number) {
+  const author = current[0];
+  if (author?.type !== "author" || !author.showText || !image.aspectRatio ||
+      current.some(b => b.type === "image" || b.type === "image-pair" || b.type === "motion")) return null;
+  const compact = { ...author, compactBottom: true };
+  const saved = measurer.measure(author) - measurer.measure(compact);
+  // The last image needs no trailing gap. The footer has its own safe area.
+  const fitted = fitImage({ ...image, endsPage: true }, measurer, available + saved, false);
+  return fitted ? { author: compact, image: fitted, fillsPage: available + saved - measurer.measure(fitted) < 1 } : null;
+}
+
 export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
   const queue = [...blocks];
   const pages: Page[] = [];
   let current: Block[] = [];
   let used = 0;
+  let skippedLeadingGap = false;
 
   const flush = () => {
-    if (current.length) pages.push({ blocks: current });
+    if (current.length) {
+      pages.push({ blocks: current });
+      skippedLeadingGap = false;
+    }
     current = []; used = 0;
   };
 
   while (queue.length) {
     let block = queue.shift()!;
-    if (block.type === "spacer" && current.length === 0) continue;
+    if (block.type === "spacer" && current.length === 0) {
+      skippedLeadingGap = true;
+      continue;
+    }
     if (block.type === "motion" && current.some((item) => item.type === "motion")) {
       flush();
     }
@@ -60,7 +81,19 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
           const trimBefore = prior?.type === "spacer" && current.at(-2)?.type === "paragraph";
           const recovered = trimBefore ? measurer.measure(prior) : 0;
           const compact = { ...next, compactTop: true };
-          if (shortIntro && fitImage(compact, measurer, remaining + recovered - height, false)) {
+          const available = remaining + recovered - height;
+          const regular = shortIntro && fitImage(compact, measurer, available, false);
+          const tight = shortIntro && fitBelowAuthor(current, compact, measurer, available);
+          // Use all the remaining space for a constrained image, even if a
+          // smaller avatar would just barely allow the original gaps.
+          if (tight && (!regular || tight.fillsPage)) {
+            current[0] = tight.author;
+            if (trimBefore) current.pop();
+            current.push(block, tight.image);
+            queue.splice(0, index + 1);
+            flush(); continue;
+          }
+          if (regular) {
             if (trimBefore) { current.pop(); used -= recovered; }
             queue.splice(0, index + 1, compact);
           } else if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
@@ -100,7 +133,9 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
     if (current.length) { flush(); queue.unshift(block); continue; }
     current.push(block); flush();
   }
+  const gapAtLastBreak = skippedLeadingGap;
   flush();
+  balanceTail(pages, measurer, gapAtLastBreak);
   return pages.length ? pages : [{ blocks: [] }];
 }
 
