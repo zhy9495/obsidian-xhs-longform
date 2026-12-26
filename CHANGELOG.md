@@ -2,6 +2,12 @@
 
 All notable changes to XHS Longform Exporter are documented here.
 
+## 1.4.3 - 2026-12-27
+
+- Fit the first image and its introduction below an author row when the existing gaps can safely be reduced.
+- Keep bullets and numbering consistent when a list item continues onto a new page.
+- Merge very short text endings when they fit or balance the last two pages at paragraph and list boundaries without changing typography.
+
 ## 1.4.2 - 2026-12-27
 
 - Reduce extra spacing around short image introductions when an avatar or earlier text leaves limited room on the page.
