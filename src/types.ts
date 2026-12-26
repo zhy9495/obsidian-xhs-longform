@@ -38,6 +38,7 @@ export type ImageBlock = {
   dataUri?: string;
   requestedWidth?: number;
   aspectRatio?: number;
+  compactTop?: boolean;
   displaySize?: { width: number; height: number };
 };
 export type ImagePairBlock = { type: "image-pair"; images: [ImageBlock, ImageBlock] };
