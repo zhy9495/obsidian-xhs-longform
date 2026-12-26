@@ -41,7 +41,7 @@ export function getRenderCss(options: ExportOptions, fonts: LoadedFont[]): strin
 .xhs-content{position:absolute;z-index:1;left:${layout.horizontalMargin}px;top:${layout.topMargin}px;width:${layout.contentWidth}px;height:${layout.contentHeight}px;overflow:hidden;display:flex;flex-direction:column}
 .xhs-card-cover .xhs-content{top:${firstPage.top}px;height:${firstPage.height}px}
 .xhs-block{display:flow-root;flex:0 0 auto;width:100%;overflow-wrap:anywhere;word-break:normal;line-break:strict;white-space:normal}
-.xhs-author{display:flex;align-items:center;gap:${author.gap}px;margin:0 0 ${author.bottom}px;min-height:${author.avatar}px}.xhs-author-avatar{width:${author.avatar}px;height:${author.avatar}px;flex:0 0 ${author.avatar}px;border-radius:50%;object-fit:cover;object-position:center;border:5px solid ${palette.bg}}.xhs-author-text{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0}.xhs-card-cover .xhs-author-text{align-self:center;padding:12px 18px;background:${palette.bg};border-radius:14px}.xhs-author-name{font-size:${author.nickname}px;font-weight:${type.bold};line-height:1.25;color:${palette.text};overflow-wrap:anywhere}.xhs-author-subtitle{margin-top:8px;font-size:${Math.max(28, Math.round(author.nickname * .65))}px;font-weight:400;line-height:1.3;color:${palette.text};opacity:.42;overflow-wrap:anywhere}
+.xhs-author{display:flex;align-items:center;gap:${author.gap}px;margin:0 0 ${author.bottom}px;min-height:${author.avatar}px}.xhs-author-compact{margin-bottom:${G.paragraphGap}px}.xhs-author-avatar{width:${author.avatar}px;height:${author.avatar}px;flex:0 0 ${author.avatar}px;border-radius:50%;object-fit:cover;object-position:center;border:5px solid ${palette.bg}}.xhs-author-text{align-self:stretch;display:flex;flex-direction:column;justify-content:center;min-width:0}.xhs-card-cover .xhs-author-text{align-self:center;padding:12px 18px;background:${palette.bg};border-radius:14px}.xhs-author-name{font-size:${author.nickname}px;font-weight:${type.bold};line-height:1.25;color:${palette.text};overflow-wrap:anywhere}.xhs-author-subtitle{margin-top:8px;font-size:${Math.max(28, Math.round(author.nickname * .65))}px;font-weight:400;line-height:1.3;color:${palette.text};opacity:.42;overflow-wrap:anywhere}
 .xhs-cover-title{font-size:${titleSize}px;font-weight:${titleWeight};line-height:${titleLine};color:${palette.title};margin:0 0 ${G.titleBottom}px}
 .xhs-subtitle{font-size:${subtitleSize}px;font-weight:${subtitleWeight};line-height:${subtitleLine};color:${palette.subtitle};margin:${G.subtitleTop}px 0 ${G.subtitleBottom}px}
 .xhs-subtitle-2{font-size:${subtitle2Size}px}.xhs-subtitle-3{font-size:${subtitle3Size}px}
@@ -54,7 +54,7 @@ export function getRenderCss(options: ExportOptions, fonts: LoadedFont[]): strin
 .xhs-table-wrap{margin:${G.mediaMargin}px 0;width:100%}.xhs-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:${tableSize}px;font-weight:${tableWeight};line-height:${tableLine}}
 .xhs-table th,.xhs-table td{padding:${G.inlinePadding * 2}px ${G.inlinePadding * 3}px;text-align:left;vertical-align:top;border-bottom:${G.textureStroke / 4}px solid ${palette.tableBorder};overflow-wrap:anywhere}
 .xhs-table th{font-weight:${type.tableHead};background:${palette.tableHeadBg};color:${palette.tableHeadText}}.xhs-table tbody tr:nth-child(even){background:${palette.tableZebra}}
-.xhs-image,.xhs-image-pair,.xhs-motion{margin:${G.mediaMargin}px 0;display:flex;gap:${G.imageGap}px}.xhs-image{justify-content:center}.xhs-image-compact{margin-top:0}.xhs-motion img,.xhs-motion video{width:${layout.imageWidth}px;height:${G.imageHeight}px}.xhs-image-pair img{width:${layout.pairWidth}px;height:${G.pairHeight}px}
+.xhs-image,.xhs-image-pair,.xhs-motion{margin:${G.mediaMargin}px 0;display:flex;gap:${G.imageGap}px}.xhs-image{justify-content:center}.xhs-image-compact{margin-top:0}.xhs-image-last{margin-bottom:0}.xhs-motion img,.xhs-motion video{width:${layout.imageWidth}px;height:${G.imageHeight}px}.xhs-image-pair img{width:${layout.pairWidth}px;height:${G.pairHeight}px}
 .xhs-image img,.xhs-image-pair img{display:block;max-width:100%;object-fit:contain}
 .xhs-motion img,.xhs-motion video{display:block;object-fit:cover;object-position:center;border-radius:${G.radius}px}
 .xhs-spacer{height:${G.spacerHeight}px}
@@ -80,6 +80,7 @@ export function renderInline(doc: Document, inlines: Inline[]): DocumentFragment
 export function renderBlock(doc: Document, block: Block): HTMLElement {
   if (block.type === "author") {
     const row = doc.createElement("div"); row.className = "xhs-block xhs-author";
+    if (block.compactBottom) row.classList.add("xhs-author-compact");
     const avatar = doc.createElement("img"); avatar.className = "xhs-author-avatar"; avatar.src = block.avatarDataUrl; avatar.alt = "头像";
     row.append(avatar);
     if (block.showText) {
@@ -93,6 +94,7 @@ export function renderBlock(doc: Document, block: Block): HTMLElement {
   if (block.type === "image" || block.type === "image-pair") {
     const div = doc.createElement("div"); div.className = `xhs-block xhs-${block.type}`;
     if (block.type === "image" && block.compactTop) div.classList.add("xhs-image-compact");
+    if (block.type === "image" && block.endsPage) div.classList.add("xhs-image-last");
     const images = block.type === "image" ? [block] : block.images;
     for (const image of images) {
       const img = doc.createElement("img");

@@ -13,7 +13,7 @@ const layout = (firstPageContentHeight = 1208) => ({
   contentHeight: 1208,
   firstPageContentHeight,
   measure(block: Block) {
-    if (block.type === "image") return block.displaySize!.height + (block.compactTop ? 20 : 40);
+    if (block.type === "image") return block.displaySize!.height + (block.compactTop ? 0 : 20) + (block.endsPage ? 0 : 20);
     return block.type === "spacer" ? 28 : 100;
   }
 } as LayoutMeasurer);
@@ -60,6 +60,28 @@ describe("body images", () => {
     expect(pages[0]!.blocks).toEqual([author, title, intro, lead, expect.objectContaining({ compactTop: true })]);
     expect(pages[0]!.blocks.reduce((sum, b) => sum + m.measure(b), 0)).toBeLessThanOrEqual(1208);
     expect(wide).not.toHaveProperty("compactTop");
+  });
+
+  it.each([108, 132, 156])("recovers author spacing when an extra wrapped line pushes the image (%i px)", avatar => {
+    const wide = { ...image, aspectRatio: 1080 / 353 };
+    const author: Block = { type: "author", nickname: "demo", subtitle: "", avatarDataUrl: "", showText: true };
+    const intro: Block = { type: "paragraph", inlines: [] };
+    const m = layout();
+    const measure = m.measure.bind(m);
+    const gap = avatar === 108 ? 48 : avatar === 132 ? 60 : 72;
+    m.measure = b => b.type === "author" ? avatar + (b.compactBottom ? 20 : gap)
+      : b === title ? 252.8 : b === intro ? 388 : b === lead ? 167.2 : measure(b);
+    const blocks = [author, title, intro, spacer, lead, spacer, wide, spacer, lead];
+    const pages = paginate(blocks, m);
+    expect(pages[0]!.blocks.at(-1)).toMatchObject({ type: "image" });
+    expect(pages[0]!.blocks.reduce((sum, b) => sum + m.measure(b), 0)).toBeLessThanOrEqual(m.contentHeight);
+    expect(pages[1]!.blocks).toEqual([lead]);
+    expect(author).not.toHaveProperty("compactBottom");
+    expect(wide).not.toHaveProperty("endsPage");
+    m.firstPageContentHeight -= 100;
+    const shorter = paginate(blocks, m);
+    expect(shorter[0]!.blocks[0]).toBe(author);
+    expect(shorter[1]!.blocks.slice(0, 2)).toEqual([lead, spacer]);
   });
 
   it.each([[501, 2], [502, 1], [503, 1]])("respects the readability boundary at %i px", (capacity, count) => {

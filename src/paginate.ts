@@ -9,12 +9,25 @@ const isFlow = (block: Block): block is TextBlock | ListBlock =>
 function fitImage(image: ImageBlock, measurer: LayoutMeasurer, available: number, empty: boolean): ImageBlock | null {
   const ratio = image.aspectRatio;
   if (!ratio) return image;
-  const margins = image.compactTop ? G.mediaMargin : 2 * G.mediaMargin;
+  const margins = (image.compactTop ? 0 : G.mediaMargin) + (image.endsPage ? 0 : G.mediaMargin);
   const width = Math.min(measurer.contentWidth, image.requestedWidth ?? Infinity);
   const fullHeight = Math.min(width / ratio, measurer.contentHeight - margins);
   const height = Math.min(fullHeight, Math.floor(available - margins));
   if (height <= 0 || (!empty && height < fullHeight * 0.75)) return null;
   return { ...image, displaySize: { width: Math.min(width, height * ratio), height } };
+}
+
+// On a tight first page the author row has a larger gap than ordinary
+// paragraphs. Spend that extra space only if the whole group will then fit.
+function fitBelowAuthor(current: Block[], image: ImageBlock, measurer: LayoutMeasurer, available: number) {
+  const author = current[0];
+  if (author?.type !== "author" || !author.showText || !image.aspectRatio ||
+      current.some(b => b.type === "image" || b.type === "image-pair" || b.type === "motion")) return null;
+  const compact = { ...author, compactBottom: true };
+  const saved = measurer.measure(author) - measurer.measure(compact);
+  // The last image needs no trailing gap. The footer has its own safe area.
+  const fitted = fitImage({ ...image, endsPage: true }, measurer, available + saved, false);
+  return fitted ? { author: compact, image: fitted } : null;
 }
 
 export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
@@ -63,8 +76,18 @@ export function paginate(blocks: Block[], measurer: LayoutMeasurer): Page[] {
           if (shortIntro && fitImage(compact, measurer, remaining + recovered - height, false)) {
             if (trimBefore) { current.pop(); used -= recovered; }
             queue.splice(0, index + 1, compact);
-          } else if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
-            flush(); queue.unshift(block); continue;
+          } else {
+            const tight = shortIntro && fitBelowAuthor(current, compact, measurer, remaining + recovered - height);
+            if (tight) {
+              current[0] = tight.author;
+              if (trimBefore) current.pop();
+              current.push(block, tight.image);
+              queue.splice(0, index + 1);
+              flush(); continue;
+            }
+            if (fitImage(next, measurer, measurer.contentHeight - needed, false)) {
+              flush(); queue.unshift(block); continue;
+            }
           }
         }
       } else if (next && (block.type === "subtitle" || next.type === "image-pair")) {
