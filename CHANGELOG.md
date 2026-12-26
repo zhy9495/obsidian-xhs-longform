@@ -2,6 +2,12 @@
 
 All notable changes to XHS Longform Exporter are documented here.
 
+## 1.4.1 - 2026-12-26
+
+- Show inline images in full at their original aspect ratio in previews and PNG exports, including paired images.
+- Respect Obsidian image width hints and fit single images to the available page space.
+- Keep short introductory paragraphs with their images when a page break is needed.
+
 ## 1.4.0 - 2026-07-23
 
 - Automatically detect MP4, MOV, and GIF embeds in the current note without asking users to select the media again.
