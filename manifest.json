@@ -1,7 +1,7 @@
 {
   "id": "xhs-longform",
   "name": "XHS Longform Exporter",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "minAppVersion": "1.6.6",
   "description": "Turn Markdown notes into paginated Xiaohongshu cards and automatically export embedded media as macOS Live Photos.",
   "author": "Ying",

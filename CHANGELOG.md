@@ -2,6 +2,11 @@
 
 All notable changes to XHS Longform Exporter are documented here.
 
+## 1.4.2 - 2026-12-27
+
+- Reduce extra spacing around short image introductions when an avatar or earlier text leaves limited room on the page.
+- Keep the introduction and image together without shrinking the image below the existing readability threshold.
+
 ## 1.4.1 - 2026-12-26
 
 - Show inline images in full at their original aspect ratio in previews and PNG exports, including paired images.
